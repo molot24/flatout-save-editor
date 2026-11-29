@@ -409,6 +409,9 @@ function syncColorSliderWithNick() {
   if (slider) {
     slider.value = matchedIdx;
   }
+  document.querySelectorAll("#ed-palette-grid .color-chip").forEach(ch => {
+    ch.classList.toggle("active", ch.getAttribute("data-code") === code);
+  });
   updateSliderInfo(matchedIdx);
 }
 
