@@ -336,12 +336,14 @@ function renderEditorUI() {
   const tabGarageBtn  = document.querySelector('.ed-tab-btn[data-tab="garage"]');
   const tabCupsBtn    = document.querySelector('.ed-tab-btn[data-tab="cups"]');
   const tabStuntsBtn  = document.querySelector('.ed-tab-btn[data-tab="stunts"]');
+  const tabOnlineBtn  = document.querySelector('.ed-tab-btn[data-tab="online"]');
   const tabStatsBtn   = document.querySelector('.ed-tab-btn[data-tab="stats"]');
 
   if (currentSave.gameType === "options") {
     if (tabProfileBtn) tabProfileBtn.style.display = "none";
     if (tabGarageBtn) tabGarageBtn.style.display = "none";
     if (tabCupsBtn) tabCupsBtn.style.display = "none";
+    if (tabOnlineBtn) tabOnlineBtn.style.display = "none";
     if (tabStatsBtn) tabStatsBtn.style.display = "none";
     if (tabStuntsBtn) {
       tabStuntsBtn.style.display = "flex";
@@ -356,6 +358,7 @@ function renderEditorUI() {
     if (tabGarageBtn) tabGarageBtn.style.display = "flex";
     if (tabCupsBtn) tabCupsBtn.style.display = "flex";
     if (tabStuntsBtn) tabStuntsBtn.style.display = "flex";
+    if (tabOnlineBtn) tabOnlineBtn.style.display = "none";
     if (tabStatsBtn) tabStatsBtn.style.display = "flex";
 
     document.querySelectorAll(".ed-tab-btn").forEach(b => b.classList.remove("active"));
@@ -365,6 +368,7 @@ function renderEditorUI() {
     if (edProfile) edProfile.classList.add("active");
   } else {
     if (tabStuntsBtn) tabStuntsBtn.style.display = "none";
+    if (tabOnlineBtn) tabOnlineBtn.style.display = (currentSave.gameType === "fouc") ? "flex" : "none";
     if (tabProfileBtn) tabProfileBtn.style.display = "flex";
     if (tabGarageBtn) tabGarageBtn.style.display = "flex";
     if (tabCupsBtn) tabCupsBtn.style.display = "flex";
@@ -388,6 +392,7 @@ function renderEditorUI() {
   renderGarageSection();
   renderCupsSection();
   renderStuntsSection();
+  renderOnlineSection();
   renderStatsSection();
 }
 
@@ -1697,6 +1702,79 @@ function webSetAllWorldRecordsStunts() {
 }
 
 // ------------------------------------------------------------------------------
+// TAB 4.5: Online Stats (FlatOut: Ultimate Carnage)
+// ------------------------------------------------------------------------------
+function renderOnlineSection() {
+  const container = document.getElementById("ed-online-container");
+  if (!container) return;
+  container.innerHTML = "";
+  if (currentSave.gameType !== "fouc") return;
+
+  const fields = [
+    { off: 0xC0E, key: "lblOnlineTotalMatches", fallback: "Total Online Matches Played:" },
+    { off: 0xC12, key: "lblOnlineHosted", fallback: "Online Matches Hosted:" },
+    { off: 0xC16, key: "lblOnlineRacesWon", fallback: "Online Races Won:" },
+    { off: 0xC1E, key: "lblOnlineDerbiesWon", fallback: "Online Derbies Won:" },
+    { off: 0xC1A, key: "lblOnlineStuntsWon", fallback: "Online Stunts Won:" },
+    { off: 0xC2E, key: "lblOnlineWrecked", fallback: "Opponents Wrecked Online:" },
+    { off: 0xC32, key: "lblOnlineFragStreak", fallback: "Best Online Frag Streak:" },
+    { off: 0xC22, key: "lblOnlineRankedRaces", fallback: "Ranked Races Won:" },
+    { off: 0xC2A, key: "lblOnlineRankedDerbies", fallback: "Ranked Derbies Won:" },
+    { off: 0xC26, key: "lblOnlineRankedStunts", fallback: "Ranked Stunts Won:" }
+  ];
+
+  container.innerHTML = `
+    <div class="master-actions-grid">
+      <button class="btn-action-card" type="button" onclick="webSetProOnlineStatsFOUC()">
+        <div class="action-card-icon">🌐</div>
+        <div>
+          <div class="action-card-title">${tr("btnSetProOnlineFOUC", "Set Pro Online Stats (GFWL / Steam)")}</div>
+          <div class="action-card-desc">${tr("descSetProOnlineFOUC", "Fills matches, ranked wins, hosted games, wrecks and frag streak")}</div>
+        </div>
+      </button>
+    </div>
+
+    <div class="ed-card">
+      <div class="ed-card-title">🌐 ${tr("cardOnlineStatsTitle", "Games for Windows - LIVE / Steam Online Statistics")}</div>
+      <div class="form-grid-2">
+        ${fields.map(f => {
+          const val = f.off + 4 <= currentSave.rawBytes.length ? currentSave.view.getUint32(f.off, true) : 0;
+          return `
+            <div class="form-group">
+              <label class="form-label">${tr(f.key, f.fallback)}</label>
+              <input type="number" min="0" class="form-input" value="${val}" onchange="updateRawStatUint32(${f.off}, this.value)">
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function webSetProOnlineStatsFOUC() {
+  if (currentSave.gameType !== "fouc") return;
+  const presets = [
+    [0xC0E, 250],
+    [0xC12, 60],
+    [0xC16, 120],
+    [0xC1E, 45],
+    [0xC1A, 40],
+    [0xC2E, 480],
+    [0xC32, 12],
+    [0xC22, 55],
+    [0xC2A, 20],
+    [0xC26, 18]
+  ];
+  presets.forEach(([off, val]) => {
+    if (off + 4 <= currentSave.rawBytes.length) {
+      currentSave.view.setUint32(off, val, true);
+    }
+  });
+  renderOnlineSection();
+  showToast(tr("toastOnlineStatsSet", "🌐 Pro online statistics set for FlatOut: Ultimate Carnage!"));
+}
+
+// ------------------------------------------------------------------------------
 // TAB 5: Stats & Records Section (Individually Editable)
 // ------------------------------------------------------------------------------
 function renderStatsSection() {
@@ -1724,6 +1802,19 @@ function renderStatsSection() {
     const secPlaces = currentSave.view.getUint32(0x134, true);
     const meters = offMap.meters + 4 <= currentSave.rawBytes.length ? currentSave.view.getFloat32(offMap.meters, true) : 2500000.0;
 
+    // FOUC-exclusive extended career & physical stats
+    const isFouc = gt === "fouc";
+    const singleRaces = isFouc && 0xBEE + 4 <= currentSave.rawBytes.length ? currentSave.view.getUint32(0xBEE, true) : 0;
+    const totalLaps = isFouc && 0xBF6 + 4 <= currentSave.rawBytes.length ? currentSave.view.getUint32(0xBF6, true) : 0;
+    const carsSold = isFouc && 0xC36 + 4 <= currentSave.rawBytes.length ? currentSave.view.getUint32(0xC36, true) : 0;
+    const numWrecked = isFouc && 0xC3A + 4 <= currentSave.rawBytes.length ? currentSave.view.getUint32(0xC3A, true) : 0;
+    const airTimeSec = isFouc && 0x148 + 4 <= currentSave.rawBytes.length ? currentSave.view.getFloat32(0x148, true) : 0;
+    const numSlams = isFouc && 0xBF2 + 4 <= currentSave.rawBytes.length ? currentSave.view.getUint32(0xBF2, true) : 0;
+    const numBestWrecker = isFouc && 0xBFA + 4 <= currentSave.rawBytes.length ? currentSave.view.getUint32(0xBFA, true) : 0;
+    const highestJump = isFouc && 0xC56 + 4 <= currentSave.rawBytes.length ? currentSave.view.getFloat32(0xC56, true) : 0;
+    const bestCrash = isFouc && 0xC5A + 4 <= currentSave.rawBytes.length ? currentSave.view.getFloat32(0xC5A, true) : 0;
+    const bestNitroMs = isFouc && 0xC5E + 4 <= currentSave.rawBytes.length ? currentSave.view.getUint32(0xC5E, true) : 0;
+
     container.innerHTML = `
       <div class="master-actions-grid">
         <button class="btn-action-card" type="button" onclick="webSetProDestructionStats()">
@@ -1733,6 +1824,22 @@ function renderStatsSection() {
             <div class="action-card-desc">${tr("descMaxDestruction", "Whammo slams, SuperFlip rolls, BlastOut ejections, BigAir, millions of odometer meters")}</div>
           </div>
         </button>
+        ${isFouc ? `
+        <button class="btn-action-card" type="button" onclick="webClaimFOUCTrackRecords()">
+          <div class="action-card-icon">🏆</div>
+          <div>
+            <div class="action-card-title">${tr("btnClaimFOUCRecords", "Claim World Records on All 30 Tracks")}</div>
+            <div class="action-card-desc">${tr("descClaimFOUCRecords", "Writes your nickname as record holder across all 30 FOUC tracks")}</div>
+          </div>
+        </button>
+        <button class="btn-action-card" type="button" onclick="webOptimizeFOUCTrackRecords()">
+          <div class="action-card-icon">⚡</div>
+          <div>
+            <div class="action-card-title">${tr("btnOptimizeFOUCRecords", "Improve Lap Record Times (-4 sec)")}</div>
+            <div class="action-card-desc">${tr("descOptimizeFOUCRecords", "Reduces best lap times by 4 seconds across all 30 tracks")}</div>
+          </div>
+        </button>
+        ` : ''}
       </div>
 
       <div class="ed-card">
@@ -1754,6 +1861,24 @@ function renderStatsSection() {
             <label class="form-label">${tr("lblBigair", "BigAir Jumps:")}</label>
             <input type="number" id="ed-stat-bigair" class="form-input" value="${bigair}" onchange="updateRawStatUint32(0x144, this.value)">
           </div>
+          ${isFouc ? `
+          <div class="form-group">
+            <label class="form-label">${tr("lblAirTimeSec", "Total Air Time (Seconds):")}</label>
+            <input type="number" step="0.1" id="ed-stat-airtime" class="form-input" value="${airTimeSec.toFixed(2)}" onchange="updateRawStatFloat32(0x148, this.value)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">${tr("lblNumWrecked", "Opponents Wrecked (Career):")}</label>
+            <input type="number" id="ed-stat-wrecked" class="form-input" value="${numWrecked}" onchange="updateRawStatUint32(0xC3A, this.value)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">${tr("lblNumSlams", "Strong Slams:")}</label>
+            <input type="number" id="ed-stat-slams" class="form-input" value="${numSlams}" onchange="updateRawStatUint32(0xBF2, this.value)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">${tr("lblBestWrecker", "'Best Wrecker' Awards:")}</label>
+            <input type="number" id="ed-stat-bestwrecker" class="form-input" value="${numBestWrecker}" onchange="updateRawStatUint32(0xBFA, this.value)">
+          </div>
+          ` : ''}
         </div>
       </div>
 
@@ -1776,8 +1901,42 @@ function renderStatsSection() {
             <label class="form-label">${tr("lblMeters", "Distance Traveled (Meters):")}</label>
             <input type="number" step="1000" id="ed-stat-meters" class="form-input" value="${meters.toFixed(0)}" onchange="updateFO2Distance(this.value)">
           </div>
+          ${isFouc ? `
+          <div class="form-group">
+            <label class="form-label">${tr("lblSingleRaces", "Single Races Completed:")}</label>
+            <input type="number" id="ed-stat-singleraces" class="form-input" value="${singleRaces}" onchange="updateRawStatUint32(0xBEE, this.value)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">${tr("lblTotalLaps", "Total Laps Completed:")}</label>
+            <input type="number" id="ed-stat-totallaps" class="form-input" value="${totalLaps}" onchange="updateRawStatUint32(0xBF6, this.value)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">${tr("lblCarsSold", "Cars Sold:")}</label>
+            <input type="number" id="ed-stat-carssold" class="form-input" value="${carsSold}" onchange="updateRawStatUint32(0xC36, this.value)">
+          </div>
+          ` : ''}
         </div>
       </div>
+
+      ${isFouc ? `
+      <div class="ed-card">
+        <div class="ed-card-title">🚀 ${tr("cardPhysicalRecordsTitle", "Personal Physical Records")}</div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label">${tr("lblHighestJump", "Highest Car Jump (Meters):")}</label>
+            <input type="number" step="0.5" id="ed-stat-highjump" class="form-input" value="${highestJump.toFixed(2)}" onchange="updateRawStatFloat32(0xC56, this.value)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">${tr("lblBestCrash", "Best Crash Force (G):")}</label>
+            <input type="number" step="0.5" id="ed-stat-bestcrash" class="form-input" value="${bestCrash.toFixed(2)}" onchange="updateRawStatFloat32(0xC5A, this.value)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">${tr("lblBestNitroMs", "Best Nitro Streak (ms):")}</label>
+            <input type="number" id="ed-stat-bestnitro" class="form-input" value="${bestNitroMs}" onchange="updateRawStatUint32(0xC5E, this.value)">
+          </div>
+        </div>
+      </div>
+      ` : ''}
 
       <div class="ed-card">
         <div class="ed-card-title">💰 ${tr("cardEarningsTitle", "Career Earnings & Expenses")}</div>
@@ -1815,6 +1974,13 @@ function renderStatsSection() {
           <div>
             <div class="action-card-title">${tr("btnClaimFO1Records", "Claim World Records on All 36 Tracks")}</div>
             <div class="action-card-desc">${tr("descClaimFO1RecordsFull", "Sets your nickname as record holder with top lap times across all 36 tracks")}</div>
+          </div>
+        </button>
+        <button class="btn-action-card" type="button" onclick="webOptimizeFO1TrackRecords()">
+          <div class="action-card-icon">⚡</div>
+          <div>
+            <div class="action-card-title">${tr("btnOptimizeFO1Records", "Improve Lap Record Times (-2 sec)")}</div>
+            <div class="action-card-desc">${tr("descOptimizeFO1Records", "Reduces best lap times by 2 seconds across all 36 tracks")}</div>
           </div>
         </button>
       </div>
@@ -1885,12 +2051,25 @@ function renderStatsSection() {
     const derbies = currentSave.view.getUint32(0x3AC, true);
     const stunts = currentSave.view.getUint32(0x3B0, true);
     const totalEvents = currentSave.view.getUint32(0x3B4, true);
+    const totalEarned = currentSave.view.getUint32(0x3B8, true);
     const destruction = currentSave.view.getUint32(0x3C0, true);
     const assault = currentSave.view.getUint32(0x3DC, true);
     const carnage = currentSave.view.getUint32(0x3F4, true);
     const dist = currentSave.view.getFloat32(0x398, true);
+    const airDist = currentSave.view.getFloat32(0x39C, true);
+    const nitroPts = currentSave.view.getFloat32(0x3A0, true);
 
     container.innerHTML = `
+      <div class="master-actions-grid">
+        <button class="btn-action-card" type="button" onclick="webMaxWinsFO4()">
+          <div class="action-card-icon">🏁</div>
+          <div>
+            <div class="action-card-title">${tr("btnMaxFO4Wins", "Maximum Career Wins")}</div>
+            <div class="action-card-desc">${tr("descMaxFO4Wins", "Sets top wins in circuit races, derbies and stunts")}</div>
+          </div>
+        </button>
+      </div>
+
       <div class="ed-card">
         <div class="ed-card-title">🏁 ${tr("cardFO4StatsTitle", "FlatOut 4: Total Insanity Career Stats")}</div>
         <div class="form-grid-2">
@@ -1911,6 +2090,10 @@ function renderStatsSection() {
             <input type="number" class="form-input" value="${totalEvents}" onchange="updateRawStatUint32(0x3B4, this.value)">
           </div>
           <div class="form-group">
+            <label class="form-label">${tr("lblTotalEarned", "Total Career Earnings (Cr):")}</label>
+            <input type="number" class="form-input" value="${totalEarned}" onchange="updateRawStatUint32(0x3B8, this.value)">
+          </div>
+          <div class="form-group">
             <label class="form-label">${tr("lblDestructionScore", "Destruction Score:")}</label>
             <input type="number" class="form-input" value="${destruction}" onchange="updateRawStatUint32(0x3C0, this.value)">
           </div>
@@ -1925,6 +2108,14 @@ function renderStatsSection() {
           <div class="form-group">
             <label class="form-label">${tr("lblMeters", "Distance Traveled (Meters):")}</label>
             <input type="number" class="form-input" value="${dist.toFixed(0)}" onchange="updateRawStatFloat32(0x398, this.value)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">${tr("lblAirDistance", "Total Air Distance (Meters):")}</label>
+            <input type="number" step="10" class="form-input" value="${airDist.toFixed(1)}" onchange="updateRawStatFloat32(0x39C, this.value)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">${tr("lblNitroPoints", "Nitro / Boost Points:")}</label>
+            <input type="number" step="100" class="form-input" value="${nitroPts.toFixed(0)}" onchange="updateRawStatFloat32(0x3A0, this.value)">
           </div>
         </div>
       </div>
@@ -1982,6 +2173,52 @@ function webClaimFO1TrackRecords() {
   showToast(`⏱️ '${name}' ${tr("toastAllFO1Records", "recorded as record holder on all 36 FlatOut 1 tracks!")}`);
 }
 
+function webOptimizeFO1TrackRecords() {
+  let count = 0;
+  for (let i = 0; i < 36; i++) {
+    const off = 0x190 + i * 52 + 24;
+    if (off + 4 <= currentSave.rawBytes.length) {
+      const cur = currentSave.view.getFloat32(off, true);
+      if (cur > 15.0 && cur < 500.0) {
+        const nextVal = Math.max(12.0, cur - 2.0);
+        currentSave.view.setFloat32(off, nextVal, true);
+        const inEl = document.getElementById(`fo1-rec-time-${i}`);
+        if (inEl) inEl.value = nextVal.toFixed(2);
+        count++;
+      }
+    }
+  }
+  showToast(`⚡ ${tr("toastFO1RecordsOptimized", "Lap record times improved by 2 seconds for")} ${count} ${tr("tracksUnit", "tracks!")}`);
+}
+
+function webClaimFOUCTrackRecords() {
+  const rawName = (document.getElementById("ed-nick-input").value || "").trim();
+  const cleanName = rawName.replace(/^#\d+/, "") || "Player";
+  for (let i = 0; i < 30; i++) {
+    const off = 0x2F86 + i * 40;
+    if (off + 32 <= currentSave.rawBytes.length) {
+      writeUtf16LE(currentSave.rawBytes, off, 15, cleanName);
+    }
+  }
+  showToast(`🏆 '${cleanName}' ${tr("toastAllFOUCRecords", "recorded as record holder on all 30 FlatOut: Ultimate Carnage tracks!")}`);
+}
+
+function webOptimizeFOUCTrackRecords() {
+  let count = 0;
+  for (let i = 0; i < 30; i++) {
+    const off = 0x2F86 + i * 40;
+    if (off + 36 <= currentSave.rawBytes.length) {
+      const timeMs = currentSave.view.getUint32(off + 32, true);
+      if (timeMs > 25000) {
+        const newTime = Math.max(20000, timeMs - 4000);
+        currentSave.view.setUint32(off + 32, newTime, true);
+        count++;
+      }
+    }
+  }
+  showToast(`⚡ ${tr("toastFOUCRecordsOptimized", "Lap record times improved by 4 seconds for")} ${count} ${tr("tracksUnit", "tracks!")}`);
+}
+
 function webSetProDestructionStats() {
   const view = currentSave.view;
   const gt = currentSave.gameType;
@@ -1995,13 +2232,28 @@ function webSetProDestructionStats() {
       view.setFloat32(0xE32, 4500000.0, true);
     }
   } else if (gt === "fouc") {
+    view.setUint32(0x11C, 3500000, true);
+    view.setUint32(0x120, 1500000, true);
+    view.setUint32(0x124, 1200000, true);
+    view.setUint32(0x128, 2000000, true);
+    view.setUint32(0x12C, 500, true);
+    view.setUint32(0x130, 350, true);
+    view.setUint32(0x134, 80, true);
     view.setUint32(0x138, 2500, true);
     view.setUint32(0x13C, 800, true);
     view.setUint32(0x140, 150, true);
     view.setUint32(0x144, 1200, true);
-    if (0xC52 + 4 <= currentSave.rawBytes.length) {
-      view.setFloat32(0xC52, 5000000.0, true);
-    }
+    if (0x148 + 4 <= currentSave.rawBytes.length) view.setFloat32(0x148, 15000.0, true);
+    if (0xBEE + 4 <= currentSave.rawBytes.length) view.setUint32(0xBEE, 250, true);
+    if (0xBF2 + 4 <= currentSave.rawBytes.length) view.setUint32(0xBF2, 3000, true);
+    if (0xBF6 + 4 <= currentSave.rawBytes.length) view.setUint32(0xBF6, 1500, true);
+    if (0xBFA + 4 <= currentSave.rawBytes.length) view.setUint32(0xBFA, 200, true);
+    if (0xC36 + 4 <= currentSave.rawBytes.length) view.setUint32(0xC36, 30, true);
+    if (0xC3A + 4 <= currentSave.rawBytes.length) view.setUint32(0xC3A, 999, true);
+    if (0xC52 + 4 <= currentSave.rawBytes.length) view.setFloat32(0xC52, 5000000.0, true);
+    if (0xC56 + 4 <= currentSave.rawBytes.length) view.setFloat32(0xC56, 155.5, true);
+    if (0xC5A + 4 <= currentSave.rawBytes.length) view.setFloat32(0xC5A, 120.0, true);
+    if (0xC5E + 4 <= currentSave.rawBytes.length) view.setUint32(0xC5E, 35000, true);
   }
   renderStatsSection();
   showToast(tr("toastFO2StatsSet", "💥 Stunts, crashes and destruction records set!"));
@@ -2009,6 +2261,9 @@ function webSetProDestructionStats() {
 
 function webMaxWinsFO4() {
   const view = currentSave.view;
+  view.setFloat32(0x398, 3500000.0, true);
+  view.setFloat32(0x39C, 25000.0, true);
+  view.setFloat32(0x3A0, 500000.0, true);
   view.setUint32(0x3A8, 150, true);
   view.setUint32(0x3AC, 90, true);
   view.setUint32(0x3B0, 75, true);
@@ -2284,6 +2539,20 @@ function loadDemoSave(type) {
     dv.setUint32(0x13C, 180, true);
     dv.setUint32(0x140, 45, true);
     dv.setUint32(0x144, 320, true);
+    dv.setUint32(0xC0E, 42, true);
+    dv.setUint32(0xC12, 10, true);
+    dv.setUint32(0xC16, 18, true);
+    dv.setUint32(0xC1A, 7, true);
+    dv.setUint32(0xC1E, 9, true);
+    dv.setUint32(0xC22, 8, true);
+    dv.setUint32(0xC26, 3, true);
+    dv.setUint32(0xC2A, 4, true);
+    dv.setUint32(0xC2E, 95, true);
+    dv.setUint32(0xC32, 5, true);
+    for (let i = 0; i < 30; i++) {
+      writeUtf16LE(buf, 0x2F86 + i * 40, 15, "CarnagePro");
+      dv.setUint32(0x2F86 + i * 40 + 32, 48000, true);
+    }
 
     const crc = calculateFoucCrc(buf.subarray(8));
     dv.setUint32(4, crc, true);
@@ -2732,6 +3001,7 @@ function setLanguage(lang) {
     renderGarageSection();
     renderCupsSection();
     renderStuntsSection();
+    renderOnlineSection();
     renderStatsSection();
     updateLoadedBadge();
     updateDownloadButtonLabel();
