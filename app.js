@@ -1979,8 +1979,8 @@ function renderStatsSection() {
         <button class="btn-action-card" type="button" onclick="webOptimizeFO1TrackRecords()">
           <div class="action-card-icon">⚡</div>
           <div>
-            <div class="action-card-title">${tr("btnOptimizeFO1Records", "Improve Lap Record Times (-2 sec)")}</div>
-            <div class="action-card-desc">${tr("descOptimizeFO1Records", "Reduces best lap times by 2 seconds across all 36 tracks")}</div>
+            <div class="action-card-title">${tr("btnOptimizeFO1Records", "Improve Lap Record Times (-3 sec)")}</div>
+            <div class="action-card-desc">${tr("descOptimizeFO1Records", "Reduces best lap times by 3 seconds across all 36 tracks")}</div>
           </div>
         </button>
       </div>
@@ -2179,8 +2179,8 @@ function webOptimizeFO1TrackRecords() {
     const off = 0x190 + i * 52 + 24;
     if (off + 4 <= currentSave.rawBytes.length) {
       const cur = currentSave.view.getFloat32(off, true);
-      if (cur > 15.0 && cur < 500.0) {
-        const nextVal = Math.max(12.0, cur - 2.0);
+      if (cur > 25.0 && cur < 500.0) {
+        const nextVal = Math.max(15.0, cur - 3.0);
         currentSave.view.setFloat32(off, nextVal, true);
         const inEl = document.getElementById(`fo1-rec-time-${i}`);
         if (inEl) inEl.value = nextVal.toFixed(2);
@@ -2188,7 +2188,7 @@ function webOptimizeFO1TrackRecords() {
       }
     }
   }
-  showToast(`⚡ ${tr("toastFO1RecordsOptimized", "Lap record times improved by 2 seconds for")} ${count} ${tr("tracksUnit", "tracks!")}`);
+  showToast(`⚡ ${tr("toastFO1RecordsOptimized", "Lap record times improved by 3 seconds for")} ${count} ${tr("tracksUnit", "tracks!")}`);
 }
 
 function webClaimFOUCTrackRecords() {
